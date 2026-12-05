@@ -32,7 +32,7 @@ export function gmChance(chance) { return Math.min(1,Math.max(0,chance)*gmRate('
 export function installGM(adapter) {
   const hostOK = ['phytoplanktongit.github.io','localhost','127.0.0.1'].includes(location.hostname);
   allowed = () => hostOK && document.documentElement.dataset.gameMode === 'standalone' && adapter.allowed();
-  try { const saved=localStorage.getItem(GM_KEY); if(saved) settings=validate(JSON.parse(saved)); } catch { settings={...DEFAULTS}; }
+  try { const saved=(globalThis.__roCloudStorage||localStorage).getItem(GM_KEY); if(saved) settings=validate(JSON.parse(saved)); } catch { settings={...DEFAULTS}; }
   const root=document.createElement('div'); root.id='personal-gm';
   const shadow=root.attachShadow({mode:'open'});
   shadow.innerHTML=`<style>
@@ -69,7 +69,7 @@ export function installGM(adapter) {
     if(!allowed())throw new Error('只有此站的訪客單機模式可使用 GM。');
     next=validate(next);
     // Persist first: a quota failure must not silently report success.
-    localStorage.setItem(GM_KEY,JSON.stringify(next)); settings=next;show();
+    (globalThis.__roCloudStorage||localStorage).setItem(GM_KEY,JSON.stringify(next)); settings=next;show();
     q('message').textContent=`已套用：Base ${next.exp}× / Job ${next.job}× / 掉寶 ${next.drop}×\nZeny ${next.zeny}× / 單場經驗 ${next.runexp}×`;
   };
   const perform=fn=>{try{fn()}catch(error){q('message').textContent=error.message}};
@@ -80,7 +80,7 @@ export function installGM(adapter) {
   q('commands').onsubmit=event=>{event.preventDefault();perform(()=>save(parseCommand(q('command').value,settings)))};
   q('backup').onclick=()=>perform(()=>{
     if(!allowed())throw new Error('只有訪客單機模式可匯出。');
-    const data={};for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith('ro-survivors.')&&!/session|token|auth|acceso/i.test(key))data[key]=localStorage.getItem(key)}
+    const data=globalThis.__roCloudStorage?.snapshot()||{};for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!globalThis.__roCloudStorage&&key?.startsWith('ro-survivors.')&&!/session|token|auth|acceso/i.test(key))data[key]=(globalThis.__roCloudStorage||localStorage).getItem(key)}
     const blob=new Blob([JSON.stringify({format:'ro-survivors-guest-backup-v1',createdAt:new Date().toISOString(),data},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ro-guest-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);q('message').textContent='已匯出本機存檔備份（不包含登入憑證）。';
   });

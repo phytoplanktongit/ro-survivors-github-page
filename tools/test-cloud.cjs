@@ -1,0 +1,22 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+(async()=>{
+ const base='ro-survivors-frontend-2026-12-02/';
+ const code=fs.readFileSync(base+'build/cloud-v1.js','utf8').replaceAll('export ','');
+ const memory=new Map([['ro-survivors.characters.v1','[{"id":"old-device"}]'],['settings','device-only']]);
+ const native={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+ const updates=[];const context=vm.createContext({queueMicrotask,native,updates});
+ vm.runInContext(code+`;var cloud=createCloudStorage({'ro-survivors.characters.v1':'[{"id":"cloud-device"}]'},native,s=>updates.push(s));globalThis.__roCloudStorage=cloud;var localStorage=native;`,context);
+ const shared=fs.readFileSync(base+'build/soul_linker-JI7_ZzFw.js','utf8');
+ const a=shared.indexOf('const h1={'),b=shared.indexOf(';function kX()',a);
+ assert.ok(a>0&&b>a);vm.runInContext('var M0=()=>null;'+shared.slice(a,b)+';',context);
+ const run=s=>vm.runInContext(s,context);
+ assert.equal(run('h1.getItem("ro-survivors.characters.v1")'),'[{"id":"cloud-device"}]');
+ run('h1.setItem("ro-survivors.account.v1",JSON.stringify({kafra:365}));h1.setItem("ro-survivors.characters.v1",JSON.stringify([{id:"cloud-device",level:99}]));');
+ await new Promise(r=>setImmediate(r));assert.equal(updates.length,1,'same-tick account and character writes are one snapshot');
+ assert.equal(memory.get('ro-survivors.characters.v1'),'[{"id":"old-device"}]','guest characters must not be overwritten');
+ assert.equal(updates[0]['ro-survivors.account.v1'],'{"kafra":365}');
+ run('cloud.setItem("settings","local-change")');assert.equal(memory.get('settings'),'local-change');
+ assert.throws(()=>run('createCloudStorage({"auth.token":"secret"},native,()=>{})'));
+ run('globalThis.__roCloudStorage=undefined;h1.setItem("ro-survivors.account.v1",JSON.stringify({kafra:10}))');assert.equal(memory.get('ro-survivors.account.v1'),'{"kafra":10}');
+ console.log('PASS: actual game storage bridge, coalesced atomic snapshots, isolated guest data, local preference fallback, whitelist and unchanged guest behavior.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
