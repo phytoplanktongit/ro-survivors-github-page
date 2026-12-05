@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RO 角色存檔檢查與備份</title>
+<style>body{background:#14212d;color:#e7eff6;font:16px/1.7 system-ui;max-width:900px;margin:40px auto;padding:24px}button,a{color:inherit}button{padding:12px 20px;background:#2a4961;border:1px solid #7ea4bb;border-radius:8px;cursor:pointer;margin:6px}article{background:#20323f;border-radius:12px;padding:20px;margin:18px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#b1c7d6}</style>
+<h1>角色存檔檢查與備份</h1><p>此頁只讀取目前瀏覽器的遊戲存檔，不啟動遊戲、不修改、不清除資料。不同瀏覽器的結果可能不同。</p>
+<button id="scan">重新檢查</button><button id="backup" disabled>下載找到的全部遊戲存檔</button><p id="status" role="status"></p><section id="results"></section><details><summary>存檔資料（供還原使用）</summary><pre id="raw"></pre></details>
+<script>
+const core=/^(?:ro-survivors\.)(?:(?:acct\.[\w-]+\.|dev\.))?(?:characters\.v1|account\.v1|achievements\.v1|pets\.v1|cosmetics\.v1|difficulty\.v1|profile\.v1|personal-gm\.v1|run\.v1\.[\w-]{1,40}|stages-seen\.v1\.[\w-]{1,40})$/;
+let data={};const $=id=>document.getElementById(id);
+function scan(){data={};$('results').replaceChildren();let count=0;
+try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(core.test(k))data[k]=localStorage.getItem(k);}
+for(const[k,v]of Object.entries(data)){if(!k.endsWith('characters.v1'))continue;const card=document.createElement('article'),heading=document.createElement('h2');heading.textContent=k==='ro-survivors.characters.v1'?'訪客角色':k;card.append(heading);
+try{const chars=JSON.parse(v);if(!Array.isArray(chars))throw Error('不是角色清單');if(!chars.length)card.append(document.createTextNode('此存檔沒有角色'));
+for(const c of chars){count++;const p=document.createElement('p');p.textContent=`${c.name||c.id||'未命名'} ｜ 職業 ${c.job||'?'} ｜ Base ${c.level??'?'} / Job ${c.jobLevel??'?'} ｜ ID ${c.id||'?'}`;card.append(p);}}catch{card.append(document.createTextNode('資料格式異常，請先下載原始備份。'));}$('results').append(card);}
+$('status').textContent=`找到 ${Object.keys(data).length} 項遊戲資料，${count} 個角色。${count?'請先下載備份。':'目前沒有讀到角色，請勿建立新角色或清除網站資料。'}`;
+$('raw').textContent=JSON.stringify({format:'ro-survivors-recovery-v1',data},null,2);$('backup').disabled=!Object.keys(data).length;
+}catch(e){$('status').textContent='無法讀取瀏覽器存檔：'+e.message;}}
+$('scan').onclick=scan;$('backup').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({format:'ro-survivors-recovery-v1',createdAt:new Date().toISOString(),data},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ro-recovery-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};scan();
+</script></html>
