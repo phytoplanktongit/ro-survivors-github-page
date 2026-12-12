@@ -1,7 +1,6 @@
 {
   "name": "payon_cave",
   "models": "models.json",
-  "ambient": "ambient.json",
   "collision": {
     "file": "walk.bin",
     "w": 320,

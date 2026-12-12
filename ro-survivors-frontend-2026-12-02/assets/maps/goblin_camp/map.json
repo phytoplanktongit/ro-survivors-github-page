@@ -1,7 +1,6 @@
 {
   "name": "goblin_camp",
   "models": "models.json",
-  "ambient": "ambient.json",
   "collision": {
     "file": "walk.bin",
     "w": 272,
